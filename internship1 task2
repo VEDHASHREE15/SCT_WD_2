@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Enhanced Stopwatch</title>
+  <style>
+    body {
+      background: linear-gradient(to right, #0f2027, #203a43, #2c5364);
+      font-family: 'Segoe UI', sans-serif;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      height: 100vh;
+      color: white;
+      margin: 0;
+      transition: background 0.5s;
+    }
+
+    body.light {
+      background: linear-gradient(to right, #ece9e6, #ffffff);
+      color: #222;
+    }
+
+    .stopwatch-container {
+      background-color: #1e1e2f;
+      padding: 30px;
+      border-radius: 15px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5);
+      text-align: center;
+      width: 420px;
+      transition: background-color 0.3s;
+    }
+
+    body.light .stopwatch-container {
+      background-color: #f5f5f5;
+      box-shadow: 0 8px 16px rgba(0, 0, 0, 0.1);
+    }
+
+    .display {
+      font-size: 3rem;
+      letter-spacing: 2px;
+      margin-bottom: 20px;
+    }
+
+    .buttons {
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      margin-bottom: 20px;
+      gap: 10px;
+    }
+
+    button {
+      flex: 1;
+      min-width: 90px;
+      padding: 12px;
+      font-size: 1rem;
+      background: #444;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s ease;
+    }
+
+    button:hover {
+      background: #666;
+    }
+
+    button.start { background-color: #2e7d32; }
+    button.pause { background-color: #fbc02d; color: #000; }
+    button.reset { background-color: #c62828; }
+    button.lap { background-color: #1976d2; }
+    button.clear-laps { background-color: #6d4c41; }
+    button.toggle-mode { background-color: #455a64; }
+
+    .laps {
+      text-align: left;
+      max-height: 200px;
+      overflow-y: auto;
+      border-top: 1px solid #444;
+      padding-top: 10px;
+      margin-top: 10px;
+    }
+
+    .lap-item {
+      font-size: 1rem;
+      padding: 5px 0;
+      border-bottom: 1px solid #333;
+    }
+
+    .fastest {
+      color: #00e676;
+    }
+
+    .slowest {
+      color: #ff1744;
+    }
+  </style>
+</head>
+<body>
+  <div class="stopwatch-container">
+    <div class="display" id="time">00:00:00.000</div>
+    <div class="buttons">
+      <button class="start" id="startBtn">Start</button>
+      <button class="pause" id="pauseBtn">Pause</button>
+      <button class="reset" id="resetBtn">Reset</button>
+      <button class="lap" id="lapBtn">Lap</button>
+      <button class="clear-laps" id="clearLapsBtn">Clear Laps</button>
+      <button class="toggle-mode" id="toggleModeBtn">Toggle Mode</button>
+    </div>
+    <div class="laps" id="laps"></div>
+  </div>
+
+  <script>
+    let startTime, elapsed = 0, timerInterval;
+    const timeDisplay = document.getElementById('time');
+    const lapsContainer = document.getElementById('laps');
+    let laps = [];
+    let isLightMode = false;
+
+    function formatTime(ms) {
+      const date = new Date(ms);
+      return (
+        String(date.getUTCHours()).padStart(2, '0') + ':' +
+        String(date.getUTCMinutes()).padStart(2, '0') + ':' +
+        String(date.getUTCSeconds()).padStart(2, '0') + '.' +
+        String(date.getUTCMilliseconds()).padStart(3, '0')
+      );
+    }
+
+    function updateTime() {
+      const now = Date.now();
+      const timeElapsed = elapsed + (now - startTime);
+      timeDisplay.textContent = formatTime(timeElapsed);
+    }
+
+    function renderLaps() {
+      lapsContainer.innerHTML = '';
+      if (laps.length === 0) return;
+
+      let diffs = laps.map((lap, i) =>
+        i === 0 ? lap.time : lap.time - laps[i - 1].time
+      );
+      let minDiff = Math.min(...diffs);
+      let maxDiff = Math.max(...diffs);
+
+      laps.forEach((lap, i) => {
+        const lapItem = document.createElement('div');
+        lapItem.className = 'lap-item';
+        const diff = i === 0 ? lap.time : lap.time - laps[i - 1].time;
+
+        if (diff === minDiff) lapItem.classList.add('fastest');
+        if (diff === maxDiff) lapItem.classList.add('slowest');
+
+        lapItem.textContent = Lap ${laps.length - i} – ${formatTime(lap.time)} (+${formatTime(diff)});
+        lapsContainer.prepend(lapItem);
+      });
+
+      localStorage.setItem('laps', JSON.stringify(laps));
+    }
+
+    function loadLaps() {
+      const saved = JSON.parse(localStorage.getItem('laps'));
+      if (saved && Array.isArray(saved)) {
+        laps = saved;
+        renderLaps();
+      }
+    }
+
+    document.getElementById('startBtn').addEventListener('click', () => {
+      if (!timerInterval) {
+        startTime = Date.now();
+        timerInterval = setInterval(updateTime, 10);
+      }
+    });
+
+    document.getElementById('pauseBtn').addEventListener('click', () => {
+      if (timerInterval) {
+        clearInterval(timerInterval);
+        elapsed += Date.now() - startTime;
+        timerInterval = null;
+      }
+    });
+
+    document.getElementById('resetBtn').addEventListener('click', () => {
+      clearInterval(timerInterval);
+      timerInterval = null;
+      elapsed = 0;
+      timeDisplay.textContent = '00:00:00.000';
+      laps = [];
+      renderLaps();
+      localStorage.removeItem('laps');
+    });
+
+    document.getElementById('lapBtn').addEventListener('click', () => {
+      if (timerInterval || elapsed > 0) {
+        const currentTime = elapsed + (Date.now() - (startTime || 0));
+        laps.push({ time: currentTime });
+        renderLaps();
+      }
+    });
+
+    document.getElementById('clearLapsBtn').addEventListener('click', () => {
+      laps = [];
+      renderLaps();
+      localStorage.removeItem('laps');
+    });
+
+    document.getElementById('toggleModeBtn').addEventListener('click', () => {
+      document.body.classList.toggle('light');
+      isLightMode = !isLightMode;
+    });
+
+    // Keyboard Shortcuts
+    document.addEventListener('keydown', (e) => {
+      switch (e.key.toLowerCase()) {
+        case 's': document.getElementById('startBtn').click(); break;
+        case 'p': document.getElementById('pauseBtn').click(); break;
+        case 'r': document.getElementById('resetBtn').click(); break;
+        case 'l': document.getElementById('lapBtn').click(); break;
+        case 'c': document.getElementById('clearLapsBtn').click(); break;
+        case 'm': document.getElementById('toggleModeBtn').click(); break;
+      }
+    });
+
+    // Load previous laps on page load
+    loadLaps();
+  </script>
+</body>
+</html>
